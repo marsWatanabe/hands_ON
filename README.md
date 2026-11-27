@@ -41,7 +41,7 @@ hands_ON/
 
 ## 開発を始める前に
 
-- **JDK 21 以上**が必要。`java -version` で確認する（この環境では JDK 26 でもビルドと起動を確認済み。ビルドは Java 21 向け）。
+- **JDK 21**が必要。`java -version` で確認する。正式なビルド・テスト条件はJava 21であり、それより新しいJDKでの動作は対応条件に含めない。
 - フロントエンドには Node.js 20 以上が必要（確認済み: Node.js 24、npm 11）。
 
 ## 環境構築
@@ -64,7 +64,7 @@ cd backend
 
 ### Frontend
 
-在庫センター管理、部品在庫一覧、製品在庫一覧、カテゴリ管理（いずれも一覧、検索、並び替え、登録、編集、削除）と、ログイン・アカウント登録。設計は [docs/frontend-centers-design.md](docs/frontend-centers-design.md)。
+在庫センター管理、部品在庫一覧、製品在庫一覧、カテゴリ管理（いずれも一覧、検索、並び替え、登録、編集、削除）と、ログイン・アカウント登録・本人用アカウント設定。ADMINにはアカウント一覧と論理削除画面も表示する。設計は [docs/frontend-centers-design.md](docs/frontend-centers-design.md) と [docs/account-management-design.md](docs/account-management-design.md)。
 
 1. **先にバックエンドを起動する**（上の Backend の手順 4）。
 2. `cd frontend` で frontend ディレクトリに移動する。
@@ -138,13 +138,13 @@ $ ./mvnw flyway:migrate
 
 ### Backend
 
-JUnit を使用してテストを実行する。テストはプロファイル `test`（テストごとに独立したインメモリ H2）で動く。Controller、Service、Repository、Config の層ごとのユニットテストと、結合テスト（同時リクエストのテストを含む）、DB スキーマテストがある（計 300 件）。
+JUnit を使用してテストを実行する。テストはプロファイル `test`（テストごとに独立したインメモリ H2）で動く。Controller、Service、Repository、Config の層ごとのユニットテストと、結合テスト（同時リクエストとアカウント管理を含む）、DB スキーマテストがある（計 316 件）。
 
 ```bash
 $ ./mvnw test
 ```
 
-カバレッジ（命令カバレッジ 80% 以上。現在 97.3%）を検査する場合は、プロファイル `coverage` を付ける。レポートは `target/site/jacoco/index.html`。CI（GitHub Actions）では毎回これを実行する。
+カバレッジ（命令カバレッジ 80% 以上。現在 95.7%）を検査する場合は、プロファイル `coverage` を付ける。レポートは `target/site/jacoco/index.html`。CI（GitHub Actions）では毎回これを実行する。
 
 ```bash
 $ ./mvnw verify -Pcoverage
@@ -170,7 +170,7 @@ $ npm run test:e2e     # E2E（Chromium）。バックエンドを起動して�
 
 - `test:e2e` は開発サーバー（http://localhost:3000）を自動で起動する（起動済みならそれを使う）。バックエンド（既定 http://localhost:8080）は自動では起動しない。
 - E2E はテストごとに新しいユーザーと一意なセンター名を作り、作ったセンターは削除する。ユーザーは開発用 DB に残る（DB を作り直すには、「DB マイグレーション」の手順）。
-- 単体テスト 109 件、E2E 46 件。
+- 単体テスト 114 件、E2E 46 件。アカウント設定・ADMIN一覧のE2Eは今後追加する。
 
 ## ドキュメント
 

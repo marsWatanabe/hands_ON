@@ -27,6 +27,9 @@ public class JwtService {
     /** トークンの種類のクレーム名。 */
     public static final String CLAIM_TOKEN_TYPE = "token_type";
 
+    /** アカウント変更時に古い refresh token を失効するための世代クレーム。 */
+    public static final String CLAIM_TOKEN_VERSION = "token_version";
+
     /** トークンの種類: アクセストークン。 */
     public static final String TYPE_ACCESS = "access";
 
@@ -76,15 +79,28 @@ public class JwtService {
      * リフレッシュトークンの署名、有効期限、種類を検証する。
      *
      * @param token リフレッシュトークン
-     * @return トークンの subject（メールアドレス）
+     * @return トークンの subject（メールアドレス）とトークン世代
      * @throws JwtException トークンが不正、期限切れ、またはリフレッシュトークンではない場合
      */
-    public String validateRefreshToken(String token) {
+    public RefreshTokenClaims validateRefreshToken(String token) {
         Jwt jwt = decoder.decode(token);
         if (!TYPE_REFRESH.equals(jwt.getClaimAsString(CLAIM_TOKEN_TYPE))) {
             throw new JwtException(MSG_NOT_REFRESH_TOKEN);
         }
-        return jwt.getSubject();
+        Number tokenVersion = jwt.getClaim(CLAIM_TOKEN_VERSION);
+        if (tokenVersion == null) {
+            throw new JwtException(MSG_NOT_REFRESH_TOKEN);
+        }
+        return new RefreshTokenClaims(jwt.getSubject(), tokenVersion.intValue());
+    }
+
+    /**
+     * 検証済み refresh token のアカウント識別情報。
+     *
+     * @param subject メールアドレス
+     * @param tokenVersion 発行時のトークン世代
+     */
+    public record RefreshTokenClaims(String subject, int tokenVersion) {
     }
 
     private String encode(User user, String type, Duration validity, List<String> roles) {
@@ -94,7 +110,8 @@ public class JwtService {
                 .subject(user.getEmail())
                 .issuedAt(now)
                 .expiresAt(now.plus(validity))
-                .claim(CLAIM_TOKEN_TYPE, type);
+                .claim(CLAIM_TOKEN_TYPE, type)
+                .claim(CLAIM_TOKEN_VERSION, user.getTokenVersion());
         if (roles != null) {
             claims.claim(CLAIM_ROLES, roles);
         }

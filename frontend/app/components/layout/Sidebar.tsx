@@ -14,7 +14,8 @@ import {
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { IconType } from "react-icons";
-import { FiArchive, FiBox, FiHome, FiTag } from "react-icons/fi";
+import { FiArchive, FiBox, FiHome, FiTag, FiUser, FiUsers } from "react-icons/fi";
+import { useAuth } from "../../contexts/AuthContext";
 
 interface LinkItemProps {
   name: string;
@@ -28,6 +29,7 @@ const LinkItems: Array<LinkItemProps> = [
   { name: "部品在庫一覧", icon: FiBox, href: "/parts-stocks" },
   { name: "製品在庫一覧", icon: FiArchive, href: "/products-stocks" },
   { name: "カテゴリ管理", icon: FiTag, href: "/categories" },
+  { name: "アカウント設定", icon: FiUser, href: "/account" },
 ];
 interface SidebarProps extends BoxProps {
   onClose: () => void;
@@ -82,6 +84,10 @@ const NavItem = ({
 
 export const Sidebar: React.FC<SidebarProps> = ({ onClose, ...rest }) => {
   const pathname = usePathname();
+  const { user } = useAuth();
+  const links = user?.role === "ADMIN"
+    ? [...LinkItems, { name: "アカウント管理", icon: FiUsers, href: "/admin/users" }]
+    : LinkItems;
   return (
     <Box
       transition="0.2s ease"
@@ -99,7 +105,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onClose, ...rest }) => {
         </Text>
         <CloseButton display={{ base: "flex", md: "none" }} onClick={onClose} />
       </Flex>
-      {LinkItems.map((link) => (
+      {links.map((link) => (
         <NavItem
           key={link.name}
           icon={link.icon}

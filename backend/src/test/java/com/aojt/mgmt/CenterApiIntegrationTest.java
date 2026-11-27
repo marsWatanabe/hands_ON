@@ -78,8 +78,8 @@ class CenterApiIntegrationTest {
     @Test
     void refreshTokenCannotAccessApi() throws Exception {
         mvc.perform(get("/api/v1/centers").header(HttpHeaders.AUTHORIZATION, bearer(refreshToken)))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("AUTH_ERROR"));
     }
 
     @Test

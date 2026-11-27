@@ -3,7 +3,16 @@ import { ApiError, SESSION_EXPIRED_EVENT, apiFetch } from '../../app/lib/api-cli
 import { buildCenterQuery, createCenter, deleteCenter, fetchCenters, updateCenter } from '../../app/lib/centers-api';
 import { DEFAULT_CENTER_SEARCH } from '../../app/hooks/useCenters';
 import { getAccessToken, getRefreshToken, saveTokens } from '../../app/lib/auth-storage';
+import {
+  buildUserQuery,
+  changeCurrentPassword,
+  deleteCurrentUser,
+  deleteUserByAdmin,
+  fetchAdminUsers,
+  updateCurrentUser,
+} from '../../app/lib/users-api';
 import type { CenterRequest } from '../../app/types/api';
+import type { UserSearchParams } from '../../app/types/api';
 
 /**
  * API クライアント（app/lib/api-client.ts）と在庫センター API（app/lib/centers-api.ts）の単体テスト。
@@ -262,5 +271,82 @@ test.describe('centers-api', () => {
     expect(calls[0]).toMatchObject({ url: '/api/v1/centers/7', method: 'DELETE' });
     const err = (await deleteCenter(9).catch((e) => e)) as ApiError;
     expect(err).toMatchObject({ status: 404, code: 'NOT_FOUND' });
+  });
+});
+
+test.describe('users-api', () => {
+  const userSearch: UserSearchParams = {
+    query: ' test@example.com ',
+    role: 'USER',
+    active: 'true',
+    page: 2,
+    size: 20,
+    sort: 'email',
+    order: 'asc',
+  };
+
+  test('管理者一覧の検索条件をURLへ安全に組み立てる', () => {
+    const params = new URLSearchParams(buildUserQuery(userSearch));
+    expect(params.get('query')).toBe('test@example.com');
+    expect(params.get('role')).toBe('USER');
+    expect(params.get('active')).toBe('true');
+    expect(params.get('page')).toBe('2');
+    expect(params.get('sort')).toBe('email');
+  });
+
+  test('本人の基本情報とパスワードはPUTで送る', async () => {
+    setup([
+      { status: 200, body: { accessToken: 'a2', refreshToken: 'r2', user: { email: 'new@example.com' } } },
+      { status: 200, body: { accessToken: 'a3', refreshToken: 'r3', user: { email: 'new@example.com' } } },
+    ]);
+    saveTokens('a', 'r');
+    await updateCurrentUser({
+      firstname: '太郎', lastname: '山田', email: 'new@example.com', currentPassword: 'password123',
+    });
+    await changeCurrentPassword({ currentPassword: 'password123', newPassword: 'new-password' });
+    expect(calls[0]).toMatchObject({
+      url: '/api/v1/users/me',
+      method: 'PUT',
+      body: JSON.stringify({
+        firstname: '太郎', lastname: '山田', email: 'new@example.com', currentPassword: 'password123',
+      }),
+    });
+    expect(calls[1]).toMatchObject({ url: '/api/v1/users/me/password', method: 'PUT' });
+  });
+
+  test('現在パスワード不一致の400ではセッションを維持する', async () => {
+    setup([{ status: 400, body: { error: { code: 'BUSINESS_ERROR', message: '現在のパスワードが正しくありません。' } } }]);
+    saveTokens('a', 'r');
+
+    const err = await updateCurrentUser({
+      firstname: '太郎', lastname: '山田', email: 'new@example.com', currentPassword: 'wrong-pass',
+    }).catch((e) => e) as ApiError;
+
+    expect(err).toMatchObject({ status: 400, code: 'BUSINESS_ERROR' });
+    expect(calls).toHaveLength(1);
+    expect(getAccessToken()).toBe('a');
+    expect(getRefreshToken()).toBe('r');
+    expect(expiredEvents).toBe(0);
+  });
+
+  test('本人退会と管理者無効化はDELETEで送る', async () => {
+    setup([
+      { status: 200, body: { result: 'success' } },
+      { status: 200, body: { result: 'success' } },
+    ]);
+    saveTokens('a', 'r');
+    await deleteCurrentUser('password123');
+    await deleteUserByAdmin(9);
+    expect(calls[0]).toMatchObject({ url: '/api/v1/users/me', method: 'DELETE', body: JSON.stringify({ password: 'password123' }) });
+    expect(calls[1]).toMatchObject({ url: '/api/v1/admin/users/9', method: 'DELETE' });
+  });
+
+  test('管理者一覧は検索条件付きのGETを送る', async () => {
+    setup([{ status: 200, body: { data: [], meta: { total: 0, page: 2, size: 20, totalPages: 0 } } }]);
+    saveTokens('a', 'r');
+    await fetchAdminUsers(userSearch);
+    expect(calls[0].method).toBe('GET');
+    expect(calls[0].url).toContain('/api/v1/admin/users?');
+    expect(calls[0].url).toContain('active=true');
   });
 });

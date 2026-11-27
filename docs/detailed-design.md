@@ -279,7 +279,15 @@ LIMIT :size OFFSET (:page - 1) * :size
 | `POST /api/v1/auth/register` | 不要 | `firstname`、`lastname`（各 100 文字以内）、`email`（255 文字以内、形式検証）、`password`（8〜72 文字） | 200: `{ accessToken, refreshToken, user }`。`user` にパスワードは含まない。登録済みメールは 409 | 原典は `User` エンティティを返し、ハッシュを含む。メールは小文字に統一して保存 |
 | `POST /api/v1/auth/authenticate` | 不要 | `email`、`password` | 200: 同上。誤りは 401（メールとパスワードのどちらが誤りかは区別しない） | 同上 |
 | `POST /api/v1/auth/refresh-token` | `Authorization: Bearer <refreshToken>` | ヘッダのみ | 200: `{ accessToken, refreshToken }`。ヘッダなし・形式不正・無効・アクセストークンを渡した場合はすべて 401 | 原典はヘッダなしを 400。hands_ON は 401 に統一 |
-| `GET /api/v1/users/{id}` | 必須 | パスの `id` | 200: `{ id, firstname, lastname, email, role }`（パスワードなし）。**本人または ADMIN のみ**。他人は 403、存在しない場合は 404 | 原典は「認証必須」のみで、エンティティをそのまま返す |
+| `GET /api/v1/users/{id}` | 必須 | パスの `id` | 200: `UserResponse`（パスワードなし）。**本人または ADMIN のみ**。他人は 403、存在しない場合は 404 | 原典は「認証必須」のみで、エンティティをそのまま返す |
+| `GET /api/v1/users/me` | 必須 | なし | 200: 現在の `UserResponse` | アカウント管理として追加 |
+| `PUT /api/v1/users/me` | 必須 | `firstname`、`lastname`、`email`、`currentPassword` | 200: 新しいtokenと`UserResponse`。現在パスワード不一致は400、メール重複は409 | アカウント管理として追加 |
+| `PUT /api/v1/users/me/password` | 必須 | `currentPassword`、`newPassword` | 200: 新しいtokenと`UserResponse`。現在パスワード不一致は400 | アカウント管理として追加 |
+| `DELETE /api/v1/users/me` | 必須 | `password` | 200: 論理削除。最後の有効ADMINは拒否 | アカウント管理として追加 |
+| `GET /api/v1/admin/users` | ADMIN | 検索、権限、状態、ページング、ソート | 200: 削除済みを含む `PageResponse<UserResponse>` | アカウント管理として追加 |
+| `DELETE /api/v1/admin/users/{id}` | ADMIN | パスの `id` | 200: 対象を論理削除。自分自身と最後の有効ADMINは拒否 | アカウント管理として追加 |
+
+アカウント管理のDB列、変数、トークン世代、除外事項は `docs/account-management-design.md` を正とする。
 
 ### 6.2 方針
 

@@ -77,6 +77,7 @@ class JwtServiceTest {
         assertEquals("taro@example.com", jwt.getSubject());
         assertEquals(List.of("ADMIN"), jwt.getClaimAsStringList(JwtService.CLAIM_ROLES));
         assertEquals(JwtService.TYPE_ACCESS, jwt.getClaimAsString(JwtService.CLAIM_TOKEN_TYPE));
+        assertEquals(0L, ((Number) jwt.getClaim(JwtService.CLAIM_TOKEN_VERSION)).longValue());
         assertEquals(Duration.ofMinutes(15), Duration.between(jwt.getIssuedAt(), jwt.getExpiresAt()));
     }
 
@@ -92,8 +93,10 @@ class JwtServiceTest {
 
     /** 有効なリフレッシュトークンから subject を取り出せること。 */
     @Test
-    void validateRefreshToken_returnsSubjectOfValidToken() {
-        assertEquals("taro@example.com", service.validateRefreshToken(service.generateRefreshToken(user)));
+    void validateRefreshToken_returnsSubjectAndVersionOfValidToken() {
+        JwtService.RefreshTokenClaims claims = service.validateRefreshToken(service.generateRefreshToken(user));
+        assertEquals("taro@example.com", claims.subject());
+        assertEquals(0, claims.tokenVersion());
     }
 
     /** アクセストークンはリフレッシュトークンとして受け付けないこと。 */

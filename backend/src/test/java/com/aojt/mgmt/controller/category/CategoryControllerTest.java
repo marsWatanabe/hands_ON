@@ -23,6 +23,7 @@ import com.aojt.mgmt.dto.common.PageResponse;
 import com.aojt.mgmt.exception.BusinessException;
 import com.aojt.mgmt.exception.ConflictException;
 import com.aojt.mgmt.exception.NotFoundException;
+import com.aojt.mgmt.repository.user.UserRepository;
 import com.aojt.mgmt.service.category.CategoryService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.LinkedHashMap;
@@ -61,6 +62,9 @@ class CategoryControllerTest {
 
     @MockitoBean
     JwtDecoder jwtDecoder;
+
+    @MockitoBean
+    UserRepository userRepository;
 
     private static CategoryResponse response() {
         return new CategoryResponse(1, "part", "フレーム", "説明", null, null);

@@ -1,6 +1,7 @@
 package com.aojt.mgmt.config;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -14,6 +15,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 
 import com.aojt.mgmt.model.Role;
@@ -46,6 +48,7 @@ public class SecurityConfig {
      */
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, JwtDecoder jwtDecoder,
+            ActiveAccountFilter activeAccountFilter,
             SecurityErrorHandlers errorHandlers,
             @Value("${spring.h2.console.enabled:false}") boolean h2ConsoleEnabled,
             @Value("${app.dev-ui.enabled:false}") boolean devUiEnabled) throws Exception {
@@ -64,7 +67,8 @@ public class SecurityConfig {
                         // 開発用の動作確認画面（静的ファイル）。本番では app.dev-ui.enabled=false にする（認証が必要になり、事実上開けない）。
                         auth.requestMatchers("/", "/index.html", "/dev-ui/**").permitAll();
                     }
-                    auth.requestMatchers("/api/v1/centers/**", "/api/v1/categories/**",
+                    auth.requestMatchers("/api/v1/admin/**").hasRole(Role.ADMIN.name())
+                            .requestMatchers("/api/v1/centers/**", "/api/v1/categories/**",
                                     "/api/v1/parts-stocks/**", "/api/v1/products-stocks/**")
                             .hasAnyRole(Role.USER.name(), Role.ADMIN.name())
                             .anyRequest().authenticated();
@@ -79,8 +83,22 @@ public class SecurityConfig {
                                 .decoder(jwtDecoder)
                                 .jwtAuthenticationConverter(jwtAuthenticationConverter()))
                         .authenticationEntryPoint(errorHandlers)
-                        .accessDeniedHandler(errorHandlers));
+                        .accessDeniedHandler(errorHandlers))
+                .addFilterAfter(activeAccountFilter, BearerTokenAuthenticationFilter.class);
         return http.build();
+    }
+
+    /**
+     * アカウント照合フィルターをServletコンテナへ単独登録せず、Securityチェーンだけで一度実行する。
+     *
+     * @param filter アカウント照合フィルター
+     * @return 無効化したServlet登録設定
+     */
+    @Bean
+    FilterRegistrationBean<ActiveAccountFilter> activeAccountFilterRegistration(ActiveAccountFilter filter) {
+        FilterRegistrationBean<ActiveAccountFilter> registration = new FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
     }
 
     /**

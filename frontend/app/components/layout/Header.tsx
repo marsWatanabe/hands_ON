@@ -17,9 +17,10 @@ import {
   FlexProps,
   useColorMode, Badge,
 } from '@chakra-ui/react';
-import { FiMenu, FiChevronDown, FiLogOut } from 'react-icons/fi';
+import { FiMenu, FiChevronDown, FiLogOut, FiUser } from 'react-icons/fi';
 import { SunIcon, MoonIcon } from '@chakra-ui/icons';
 import { useAuth } from '../../contexts/AuthContext';
+import NextLink from 'next/link';
 
 interface MobileProps extends FlexProps {
   onOpen: () => void;
@@ -92,6 +93,9 @@ export const Header: React.FC<MobileProps> = ({ onOpen, title, ...rest }) => {
               bg={useColorModeValue('white', 'gray.900')}
               borderColor={useColorModeValue('gray.200', 'gray.700')}
             >
+              <MenuItem as={NextLink} href="/account" icon={<FiUser />}>
+                アカウント設定
+              </MenuItem>
               <MenuItem icon={<FiLogOut />} onClick={logout} color="red.500">
                 ログアウト
               </MenuItem>

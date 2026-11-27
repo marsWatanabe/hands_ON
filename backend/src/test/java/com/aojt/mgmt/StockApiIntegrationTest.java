@@ -100,15 +100,15 @@ class StockApiIntegrationTest {
 
     // ---- 認証 ----
 
-    /** 3 つの API は、トークンが無ければ 401、リフレッシュトークンでは 403 になること。 */
+    /** 3 つの API は、トークンが無い場合もリフレッシュトークンの場合も401になること。 */
     @Test
     void endpointsRequireAnAccessToken() throws Exception {
         for (String path : new String[] {"/api/v1/categories", "/api/v1/parts-stocks", "/api/v1/products-stocks"}) {
             mvc.perform(get(path)).andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.error.code").value("AUTH_ERROR"));
             mvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, "Bearer " + refreshToken))
-                    .andExpect(status().isForbidden())
-                    .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.error.code").value("AUTH_ERROR"));
         }
     }
 

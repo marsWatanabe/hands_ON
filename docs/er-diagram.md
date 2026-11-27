@@ -26,6 +26,10 @@ erDiagram
         varchar email UK "ログインID"
         varchar password "BCryptハッシュ"
         varchar role "USER / ADMIN"
+        smallint delete_flag "0:有効 1:削除済（V6）"
+        datetime create_date "作成日時（V6）"
+        datetime update_date "更新日時（V6）"
+        int token_version "refresh token世代（V6）"
     }
 
     CATEGORY_INFO {
@@ -124,8 +128,13 @@ erDiagram
 | email | VARCHAR(255) | ◯ | ユニーク制約あり。テーブル定義書は 320 桁、SQL は 255 | [原典] |
 | password | VARCHAR(255) | ◯ | BCrypt のハッシュ | [原典] |
 | role | VARCHAR(50) | ◯ | `USER` または `ADMIN`（CHECK 制約）。既定値 `USER` | [原典 SQL] |
+| delete_flag | SMALLINT | ◯ | 0 = 有効、1 = 退会・管理者無効化済み。V6で追加 | [提案] アカウント管理 |
+| create_date | TIMESTAMP | ◯ | アカウント作成日時。V6で追加 | [提案] アカウント管理 |
+| update_date | TIMESTAMP | ◯ | アカウント最終更新日時。V6で追加 | [提案] アカウント管理 |
+| token_version | INT | ◯ | 古いrefresh tokenを拒否する世代。0以上。V6で追加 | [提案] アカウント管理 |
 
 テーブル名が `_user` なのは、エンティティの `@Table(name = "_user")` に合わせたため [原典 テーブル定義書の備考]。
+アカウント管理のAPI、定数、失効境界は [account-management-design.md](account-management-design.md) を参照する。
 
 ### 3.3 `category_info`、`parts_stock_info`、`products_stock_info`
 

@@ -89,7 +89,8 @@ class AuthenticationServiceTest {
     @Test
     void authenticate_returnsTokensForValidCredentials() {
         User user = user("taro@example.com");
-        when(userRepository.findByEmail("taro@example.com")).thenReturn(Optional.of(user));
+        when(userRepository.findByEmailAndDeleteFlag("taro@example.com", User.NOT_DELETED))
+                .thenReturn(Optional.of(user));
         when(passwordEncoder.matches("password123", "hash")).thenReturn(true);
         when(jwtService.generateAccessToken(user)).thenReturn("access");
         when(jwtService.generateRefreshToken(user)).thenReturn("refresh");
@@ -105,7 +106,8 @@ class AuthenticationServiceTest {
     /** パスワードが違えば認証エラーにすること。 */
     @Test
     void authenticate_throwsBadCredentialsForWrongPassword() {
-        when(userRepository.findByEmail("taro@example.com")).thenReturn(Optional.of(user("taro@example.com")));
+        when(userRepository.findByEmailAndDeleteFlag("taro@example.com", User.NOT_DELETED))
+                .thenReturn(Optional.of(user("taro@example.com")));
         when(passwordEncoder.matches("wrong", "hash")).thenReturn(false);
 
         assertThrows(BadCredentialsException.class,
@@ -115,9 +117,11 @@ class AuthenticationServiceTest {
     /** 存在しないメールアドレスも、パスワード誤りと同じ認証エラー（同じメッセージ）にすること。 */
     @Test
     void authenticate_usesTheSameErrorForUnknownEmailAndWrongPassword() {
-        when(userRepository.findByEmail("taro@example.com")).thenReturn(Optional.of(user("taro@example.com")));
+        when(userRepository.findByEmailAndDeleteFlag("taro@example.com", User.NOT_DELETED))
+                .thenReturn(Optional.of(user("taro@example.com")));
         when(passwordEncoder.matches("wrong", "hash")).thenReturn(false);
-        when(userRepository.findByEmail("none@example.com")).thenReturn(Optional.empty());
+        when(userRepository.findByEmailAndDeleteFlag("none@example.com", User.NOT_DELETED))
+                .thenReturn(Optional.empty());
 
         BadCredentialsException wrongPassword = assertThrows(BadCredentialsException.class,
                 () -> service.authenticate(new AuthenticationRequest("taro@example.com", "wrong")));
@@ -133,8 +137,10 @@ class AuthenticationServiceTest {
     @Test
     void refresh_issuesNewTokensWithoutUser() {
         User user = user("taro@example.com");
-        when(jwtService.validateRefreshToken("old")).thenReturn("taro@example.com");
-        when(userRepository.findByEmail("taro@example.com")).thenReturn(Optional.of(user));
+        when(jwtService.validateRefreshToken("old"))
+                .thenReturn(new JwtService.RefreshTokenClaims("taro@example.com", 0));
+        when(userRepository.findByEmailAndDeleteFlag("taro@example.com", User.NOT_DELETED))
+                .thenReturn(Optional.of(user));
         when(jwtService.generateAccessToken(user)).thenReturn("new-access");
         when(jwtService.generateRefreshToken(user)).thenReturn("new-refresh");
 
@@ -156,8 +162,23 @@ class AuthenticationServiceTest {
     /** トークンは有効でも、ユーザーが存在しなければ認証エラーにすること。 */
     @Test
     void refresh_throwsBadCredentialsWhenUserNoLongerExists() {
-        when(jwtService.validateRefreshToken("old")).thenReturn("gone@example.com");
-        when(userRepository.findByEmail("gone@example.com")).thenReturn(Optional.empty());
+        when(jwtService.validateRefreshToken("old"))
+                .thenReturn(new JwtService.RefreshTokenClaims("gone@example.com", 0));
+        when(userRepository.findByEmailAndDeleteFlag("gone@example.com", User.NOT_DELETED))
+                .thenReturn(Optional.empty());
+
+        assertThrows(BadCredentialsException.class, () -> service.refresh("old"));
+    }
+
+    /** パスワード変更前の世代を持つ refresh token は拒否すること。 */
+    @Test
+    void refresh_throwsBadCredentialsWhenTokenVersionIsStale() {
+        User user = user("taro@example.com");
+        user.changePassword("new-hash");
+        when(jwtService.validateRefreshToken("old"))
+                .thenReturn(new JwtService.RefreshTokenClaims("taro@example.com", 0));
+        when(userRepository.findByEmailAndDeleteFlag("taro@example.com", User.NOT_DELETED))
+                .thenReturn(Optional.of(user));
 
         assertThrows(BadCredentialsException.class, () -> service.refresh("old"));
     }

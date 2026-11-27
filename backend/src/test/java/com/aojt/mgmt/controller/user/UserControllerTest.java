@@ -10,7 +10,7 @@ import com.aojt.mgmt.config.SecurityErrorHandlers;
 import com.aojt.mgmt.model.Role;
 import com.aojt.mgmt.model.User;
 import com.aojt.mgmt.repository.user.UserRepository;
-import java.util.Optional;
+import com.aojt.mgmt.service.user.UserService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -34,13 +34,16 @@ class UserControllerTest {
     MockMvc mvc;
 
     @MockitoBean
-    UserRepository userRepository;
+    UserService userService;
 
     @MockitoBean
     JwtDecoder jwtDecoder;
 
+    @MockitoBean
+    UserRepository userRepository;
+
     private void givenUser(int id, String email) {
-        when(userRepository.findById(id)).thenReturn(Optional.of(new User("太郎", "山田", email, "secret-hash", Role.USER)));
+        when(userService.getActiveById(id)).thenReturn(new User("太郎", "山田", email, "secret-hash", Role.USER));
     }
 
     /** トークンが無ければ、401（AUTH_ERROR）にすること。 */
@@ -90,7 +93,7 @@ class UserControllerTest {
     @Test
     @WithMockUser(username = SELF, roles = "USER")
     void getUser_returns404WhenUserDoesNotExist() throws Exception {
-        when(userRepository.findById(99)).thenReturn(Optional.empty());
+        when(userService.getActiveById(99)).thenThrow(new com.aojt.mgmt.exception.NotFoundException("not found"));
 
         mvc.perform(get("/api/v1/users/99"))
                 .andExpect(status().isNotFound())

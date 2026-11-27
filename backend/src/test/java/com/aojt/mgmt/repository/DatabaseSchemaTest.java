@@ -16,7 +16,7 @@ import com.aojt.mgmt.model.Center;
 import com.aojt.mgmt.repository.center.CenterRepository;
 
 /**
- * Verifies the Flyway-managed schema (db/migration/V1, V4, V5, db/seed-dev/V2) on H2:
+ * Verifies the Flyway-managed schema (db/migration/V1, V4, V5, V6, db/seed-dev/V2) on H2:
  * Hibernate validates the entities against it at startup, constraints reject bad data,
  * and the seed data follows docs/table-definitions.md.
  */
@@ -128,6 +128,20 @@ class DatabaseSchemaTest {
         assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
                 "INSERT INTO _user (firstname, lastname, email, password, role)"
                         + " VALUES ('c', 'd', 'b@example.com', 'hash', 'ROLE_USER')"));
+    }
+
+    /** V6の状態、日時、トークン世代に安全な既定値と制約があること。 */
+    @Test
+    void userAccountManagementColumnsHaveSafeDefaultsAndConstraints() {
+        jdbc.update("INSERT INTO _user (firstname, lastname, email, password, role)"
+                + " VALUES ('a', 'b', 'defaults@example.com', 'hash', 'USER')");
+        assertEquals(1, count("SELECT COUNT(*) FROM _user WHERE email = 'defaults@example.com'"
+                + " AND delete_flag = 0 AND token_version = 0"
+                + " AND create_date IS NOT NULL AND update_date IS NOT NULL"));
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
+                "UPDATE _user SET delete_flag = 2 WHERE email = 'defaults@example.com'"));
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
+                "UPDATE _user SET token_version = -1 WHERE email = 'defaults@example.com'"));
     }
 
     // ---- V5: 未削除どうしの名称の一意制約（active_name） ----

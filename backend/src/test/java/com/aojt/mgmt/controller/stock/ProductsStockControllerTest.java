@@ -22,6 +22,7 @@ import com.aojt.mgmt.dto.stock.ProductsStockSearchRequest;
 import com.aojt.mgmt.exception.BusinessException;
 import com.aojt.mgmt.exception.ConflictException;
 import com.aojt.mgmt.exception.NotFoundException;
+import com.aojt.mgmt.repository.user.UserRepository;
 import com.aojt.mgmt.service.stock.ProductsStockService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.LinkedHashMap;
@@ -59,6 +60,9 @@ class ProductsStockControllerTest {
 
     @MockitoBean
     JwtDecoder jwtDecoder;
+
+    @MockitoBean
+    UserRepository userRepository;
 
     private static ProductsStockResponse response() {
         return new ProductsStockResponse(1, "PRD-000001", 11, "災害用ドローン", "災害用ドローン-X", 2, "大阪センター",

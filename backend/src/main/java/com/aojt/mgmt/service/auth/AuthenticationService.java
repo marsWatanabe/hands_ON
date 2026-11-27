@@ -73,7 +73,7 @@ public class AuthenticationService {
      */
     @Transactional(readOnly = true)
     public AuthenticationResponse authenticate(AuthenticationRequest request) {
-        User user = userRepository.findByEmail(normalize(request.email()))
+        User user = userRepository.findByEmailAndDeleteFlag(normalize(request.email()), User.NOT_DELETED)
                 .orElseThrow(() -> new BadCredentialsException(MSG_BAD_CREDENTIALS));
         if (!passwordEncoder.matches(request.password(), user.getPassword())) {
             throw new BadCredentialsException(MSG_BAD_CREDENTIALS);
@@ -90,14 +90,17 @@ public class AuthenticationService {
      */
     @Transactional(readOnly = true)
     public AuthenticationResponse refresh(String refreshToken) {
-        String email;
+        JwtService.RefreshTokenClaims claims;
         try {
-            email = jwtService.validateRefreshToken(refreshToken);
+            claims = jwtService.validateRefreshToken(refreshToken);
         } catch (JwtException e) {
             throw new BadCredentialsException(MSG_INVALID_REFRESH_TOKEN);
         }
-        User user = userRepository.findByEmail(email)
+        User user = userRepository.findByEmailAndDeleteFlag(claims.subject(), User.NOT_DELETED)
                 .orElseThrow(() -> new BadCredentialsException(MSG_INVALID_REFRESH_TOKEN));
+        if (user.getTokenVersion() != claims.tokenVersion()) {
+            throw new BadCredentialsException(MSG_INVALID_REFRESH_TOKEN);
+        }
         return new AuthenticationResponse(
                 jwtService.generateAccessToken(user), jwtService.generateRefreshToken(user), null);
     }

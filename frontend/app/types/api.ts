@@ -13,6 +13,37 @@ export interface User {
   lastname: string;
   email: string;
   role: Role;
+  active: boolean;
+  createDate: string;
+  updateDate: string;
+}
+
+/** 本人用プロフィール更新リクエスト。 */
+export interface UserProfileUpdateRequest {
+  firstname: string;
+  lastname: string;
+  email: string;
+  currentPassword: string;
+}
+
+/** パスワード変更リクエスト。 */
+export interface PasswordChangeRequest {
+  currentPassword: string;
+  newPassword: string;
+}
+
+/** 管理者一覧のソート項目。バックエンドの許可リストと一致させる。 */
+export type UserSortKey = 'id' | 'firstname' | 'lastname' | 'email' | 'role' | 'deleteFlag' | 'createDate' | 'updateDate';
+
+/** 管理者用アカウント検索条件。空文字は絞り込みなし。 */
+export interface UserSearchParams {
+  query: string;
+  role: '' | Role;
+  active: '' | 'true' | 'false';
+  page: number;
+  size: number;
+  sort: UserSortKey;
+  order: SortOrder;
 }
 
 /** 認証 API のレスポンス。トークン更新のときは user を含まない。 */

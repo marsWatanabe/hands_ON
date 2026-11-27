@@ -25,6 +25,8 @@ interface AuthContextType {
   register: (firstname: string, lastname: string, email: string, password: string) => Promise<void>;
   /** ログアウトし、ログイン画面へ移動する。 */
   logout: () => void;
+  /** 更新APIが返したトークンとユーザー情報で、現在のセッションを置き換える。 */
+  replaceSession: (response: AuthResponse) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -98,8 +100,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [router]);
 
   const value = useMemo(
-    () => ({ user, loading, login, register, logout }),
-    [user, loading, login, register, logout],
+    () => ({ user, loading, login, register, logout, replaceSession: startSession }),
+    [user, loading, login, register, logout, startSession],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

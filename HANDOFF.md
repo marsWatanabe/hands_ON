@@ -35,11 +35,12 @@
 - 認証（登録、ログイン、トークン更新、ユーザー取得）と、在庫センター、カテゴリ、部品在庫、製品在庫の API（いずれも一覧、作成、編集、論理削除）。カテゴリ・部品在庫・製品在庫の詳細設計は `docs/detailed-design-stocks.md`。製品コードの列は V4、カテゴリ名・在庫の名称の重複禁止の DB 制約（`active_name`）は V5 で追加。カテゴリの削除と在庫の登録の同時実行は、カテゴリの行ロックで直列にしている。
 - Flyway で管理するスキーマ（`_user`、`category_info`、`center_info`、`parts_stock_info`、`products_stock_info`）と、開発用の初期データ。
 - 設計書: 要件定義、ER 図、詳細設計、非機能要件、レビュー報告書（すべて `docs/`）。画面仕様書（Excel、実ブラウザの通し操作のキャプチャ付き）は `docs/screen-spec/Inventrack_screen-spec.xlsx`。
-- テスト 300 件が成功する。層ごとのユニットテスト（Controller、Service、Repository、Config）、結合テスト 35 件（センター 19、カテゴリ・在庫 11、同時実行 5）、DB スキーマテスト 15 件、デモデータテスト 6 件、開発用UIアクセステスト 4 件。命令カバレッジ 97.3%（`-Pcoverage`）。
+- テスト 316 件が成功する。層ごとのユニットテスト（Controller、Service、Repository、Config）、アカウント管理を含む結合テスト、DB スキーマテストがある。命令カバレッジは95.7%（2026-11-27、Java 21.0.13.1で再計測）。
 - パッケージは原典のドメイン単位、Javadoc とユーザー向けメッセージは日本語、エラーコードは原典に統一済み。
 - GitHub Actions: `CI`（`./mvnw verify -Pcoverage`）と `Copilot Setup Steps`。
 - **動作確認用の簡易画面**（http://localhost:8080/ → `/dev-ui/index.html` に転送。末尾を `/` で終える `/dev-ui/` は 404）: 登録・ログイン、一覧・検索、登録・編集・削除、エラー確認用の入力例、通信ログ。`app.dev-ui.enabled`（既定 true、本番では false）。業務用の画面（`frontend/`）ではない。テストは 134 件。
-- **業務用フロントエンド**（`frontend/`、Next.js 15、Chakra UI）: ログイン、アカウント登録、在庫センター管理、部品在庫一覧、製品在庫一覧、カテゴリ管理（いずれも一覧、検索、並び替え、ページ送り、登録、編集、削除）。設計は `docs/frontend-centers-design.md`。単体テスト 109 件と E2E 46 件（Playwright）。`npm run lint`、`typecheck`、`build` が通る。トークンは原典どおり Cookie に保存している（既知の制限。設計書第 7 章）。
+- **業務用フロントエンド**（`frontend/`、Next.js 15、Chakra UI）: ログイン、アカウント登録、在庫センター管理、部品在庫一覧、製品在庫一覧、カテゴリ管理、本人用アカウント設定、ADMIN用アカウント一覧・論理削除。設計は `docs/frontend-centers-design.md` と `docs/account-management-design.md`。単体テスト114件と既存E2E 46件（Playwright）。`npm run lint`、`typecheck`、`build` が通る。トークンは原典どおり Cookie に保存している（既知の制限。設計書第7章）。
+- アカウント管理は `feature/account-management-20261028` で実装。DB列、API、変数、認証境界を `docs/account-management-design.md` に分離して記録している。
 - 起動、Swagger UI、H2 コンソール、`flyway:info` の確認済み。
 
 ### 3.2 構成
@@ -110,7 +111,7 @@ npm run test:e2e                   # E2E（バックエンドが必要）
 | `.mvnw.cmd`（`\` 抜け）はエラー | PowerShell では `.\` が必要 |
 | テストで Mockito の初期化エラー | ユーザー名に日本語（渡邉天）を含むパスで、Mockito のエージェント自己接続が失敗する。`backend/src/test/resources/mockito-extensions/org.mockito.plugins.MockMaker`（`mock-maker-subclass`）で回避済み。**消さない** |
 | JaCoCo で `forked VM terminated` | 同じ原因（パスの日本語）。JVM がエージェントの引数（パス）を文字化けさせる。そのため JaCoCo はプロファイル `coverage` にし、既定のビルドに入れていない。この PC では `subst X:` で ASCII パスにして実行する（第 3.3 章）。CI（Linux）では問題ない |
-| JDK | JDK は 26 のみ（`C:\jdk-26.0.1`）。ビルドは Java 21 向け（`pom.xml` の `java.version=21`）。原典は JDK 21 を前提にしている |
+| JDK | 正式な実装・検証条件はJava 21（`pom.xml` の `java.version=21`、CIはTemurin 21）。アカウント管理を含む全試験はTemurin 21.0.12.1で確認済み。OSに入っている新しいJDKは正式な判定に使わない |
 | ブランチ `appmod/java-upgrade-20261025043019` | 2026-10-25 の Java アップグレードツールが作成したブランチ。Java のターゲットを 25 にする変更（`pom.xml`、GitHub Actions、文書のバージョン表記、計 8 ファイル）を 1 コミットだけ含む。**`main` には取り込んでいない**（未検証・未決定）。採用するなら、テストと CI を確認してからマージする。不要なら削除してよい |
 | Maven | `mvnw` を使う（Maven のインストールは不要）。ラッパーは `backend/.mvn/` にある |
 | H2 のファイル DB | `./target/testdb` は 1 プロセスしか開けない。アプリの起動中に `flyway:info`/`migrate` を実行しない。DB を作り直すには、アプリを止めて `backend/target/testdb.mv.db` を削除する |
@@ -159,7 +160,7 @@ npm run test:e2e                   # E2E（バックエンドが必要）
 - [x] フロントエンド（`frontend/`）: 在庫センター画面（一覧、検索、新規・編集・削除）。原典の `frontend/` を土台にした。画面仕様の不整合 C-4、C-9、C-10 は仮決定し、`requirements.md` 第 7 章に追記した（住所は画面で結合・分割、初期ソートは `centerId` 降順、操作列あり）。
   - [ ] フロントエンドの E2E を CI で実行する（バックエンドを CI で起動する必要がある。いまはローカルのみ）。
   - [ ] トークンの保存を HttpOnly Cookie（BFF）にするかを決める（NFR-SEC-03。設計の変更）。
-  - [ ] 他の画面（ダッシュボード、操作履歴、アカウント）は、API と要件が定まってから作る。
+  - [ ] 他の画面（ダッシュボード、操作履歴）は、API と要件が定まってから作る。アカウント設定・ADMIN一覧は実装済み。
 - [ ] 操作履歴、ダッシュボードの要件を決めてから実装する（未定義）。
 - [ ] 非機能の優先対応（`docs/non-functional-requirements.md` 第 9 章）。
 
@@ -178,7 +179,7 @@ npm run test:e2e                   # E2E（バックエンドが必要）
 | --- | --- | --- |
 | アクセストークンの有効期限 | 今のまま（hands_ON は 15 分、原典は 24 時間）。変更しない | NFR-SEC-02 |
 | 自己登録の可否 | 本番でも誰でも登録できてよいか | Q-1、H-1 |
-| ADMIN の付与方法と権限差 | USER と ADMIN の操作の違い | Q-2 |
+| ADMIN の初期付与方法 | アカウント管理APIはADMIN専用。初回ADMINはDBで明示設定し、公開APIからは付与しない。運用手順の確定は残る | Q-2、`docs/account-management-design.md` |
 | 在庫があるセンターの削除 | 禁止するか、警告のみか | Q-3 |
 | 現在保管容量の更新元 | 在庫テーブルに体積が無く、在庫から計算できない | Q-4 |
 | センター名の重複 | 削除済みを含めるか（現状は含める） | Q-5 |

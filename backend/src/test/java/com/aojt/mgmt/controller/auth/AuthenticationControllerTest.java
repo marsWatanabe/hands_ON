@@ -18,6 +18,7 @@ import com.aojt.mgmt.dto.auth.RegisterRequest;
 import com.aojt.mgmt.dto.user.UserResponse;
 import com.aojt.mgmt.exception.ConflictException;
 import com.aojt.mgmt.model.Role;
+import com.aojt.mgmt.repository.user.UserRepository;
 import com.aojt.mgmt.service.auth.AuthenticationService;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
@@ -51,8 +52,11 @@ class AuthenticationControllerTest {
     @MockitoBean
     JwtDecoder jwtDecoder;
 
+    @MockitoBean
+    UserRepository userRepository;
+
     private static final AuthenticationResponse TOKENS = new AuthenticationResponse("access", "refresh",
-            new UserResponse(1, "太郎", "山田", "taro@example.com", Role.USER));
+            new UserResponse(1, "太郎", "山田", "taro@example.com", Role.USER, true, null, null));
 
     private ResultActions postJson(String url, String json) throws Exception {
         return mvc.perform(post(url).contentType(MediaType.APPLICATION_JSON).content(json));
